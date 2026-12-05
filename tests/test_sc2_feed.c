@@ -116,6 +116,16 @@ static void test_session(void) {
     uint8_t f[SC2_FEED_FRAME_BYTES];
     CHECK(recv(s, f, 1, 0) == 1); /* the trailing newline of OK */
     CHECK(recv(s, f, sizeof(f), MSG_WAITALL) == (ssize_t)sizeof(f) && u32(f) == SC2_FEED_MAGIC);
+    /* No new report: the newest is resent, so a still controller never looks gone. */
+    {
+        uint32_t seq = u32(f + 4);
+        int newer = 0;
+        for (int i = 0; i < 20 && !newer; i++) {
+            CHECK(recv(s, f, sizeof(f), MSG_WAITALL) == (ssize_t)sizeof(f));
+            newer = u32(f + 4) > seq + 2;
+        }
+        CHECK(newer && (f[40] & SC2_FEED_FLAG_ACTIVE));
+    }
 
     CHECK(sc2_feed_publish(&r, 1, 1, mono_ms()) == 0);          /* PS releases at once */
     CHECK(!sc2_feed_is_active());

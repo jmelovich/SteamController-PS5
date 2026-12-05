@@ -23,6 +23,7 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 
@@ -130,6 +131,12 @@ static volatile int g_stop;
 static int g_started;
 static pthread_t g_thread;
 static sc2_feed_title_fn g_title_fn;
+/* The newest report, resent every SC2_FEED_KEEPALIVE_MS while nothing new comes: a still controller sends few
+ * reports, and the title must not mistake that for a payload that went away. */
+#define SC2_FEED_KEEPALIVE_MS 20
+static steam_input_report_t g_last_report;
+static int g_last_link, g_have_report;
+static int64_t g_last_sent_ms;
 
 static int64_t mono_ms(void) {
     struct timespec ts;
@@ -169,9 +176,17 @@ static void *feed_thread(void *arg) {
         int cfd = g_client_fd;
         pthread_mutex_unlock(&g_lock);
         if (cfd >= 0) { FD_SET(cfd, &rd); if (cfd > maxfd) maxfd = cfd; }
-        struct timeval tv = {0, 100000};
+        struct timeval tv = {0, 10000};
         int r = select(maxfd + 1, &rd, NULL, NULL, &tv);
         if (r < 0) { if (errno == EINTR) continue; break; }
+        {
+            pthread_mutex_lock(&g_lock);
+            int due = g_have_report && g_client_fd >= 0 && mono_ms() - g_last_sent_ms >= SC2_FEED_KEEPALIVE_MS;
+            steam_input_report_t last = g_last_report;
+            int link = g_last_link;
+            pthread_mutex_unlock(&g_lock);
+            if (due) (void)sc2_feed_publish(&last, link, 0, mono_ms());
+        }
         if (r == 0) continue;
 
         if (FD_ISSET(g_listen_fd, &rd)) {
@@ -182,10 +197,13 @@ static void *feed_thread(void *arg) {
                 if (peer.sin_family != AF_INET || ntohl(peer.sin_addr.s_addr) >> 24 != 127) {
                     close(nfd);
                 } else {
-#ifdef SO_NOSIGPIPE
                     int one = 1;
+#ifdef SO_NOSIGPIPE
                     (void)setsockopt(nfd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 #endif
+                    /* One small frame per report: without this, Nagle holds them for the client's delayed ACK and
+                     * they arrive in bursts about every 100 ms. */
+                    (void)setsockopt(nfd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
                     pthread_mutex_lock(&g_lock);
                     drop_client_locked("replaced"); /* the newest title wins */
                     g_client_fd = nfd;
@@ -272,6 +290,9 @@ void sc2_feed_stop(void) {
 int sc2_feed_publish(const steam_input_report_t *report, int link, int ps_pressed, int64_t now_ms) {
     char running[32] = "";
     pthread_mutex_lock(&g_lock);
+    g_last_report = *report;
+    g_last_link = link;
+    g_have_report = 1;
     if (g_client_fd < 0 || !g_client.connected) {
         g_active = 0;
         pthread_mutex_unlock(&g_lock);
@@ -296,6 +317,7 @@ int sc2_feed_publish(const steam_input_report_t *report, int link, int ps_presse
         sc2_feed_encode(frame, ++g_seq, (uint32_t)now_ms, report,
                         (active ? SC2_FEED_FLAG_ACTIVE : 0) | (link ? SC2_FEED_FLAG_LINK : 0));
         ssize_t sent = send_all_nb(g_client_fd, frame, sizeof(frame));
+        g_last_sent_ms = now_ms;
         if (sent < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
             drop_client_locked("send failed");
             active = 0;
