@@ -14,6 +14,7 @@
 #include "sc2_gyro.h"
 #include "sc2_trigfx.h"
 #include "sc2_flick.h"
+#include "sc2_feed.h"
 #include "runtime_control.h"
 #include "usb_helpers.h"
 #include "steam_protocol.h"
@@ -421,6 +422,19 @@ int sc2_handle_packet(const uint8_t *b, uint32_t len, ScePadData *o, int *link,
 
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
     int64_t now = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+
+    /* 0. A Playden title that owns the controller gets the raw report; the PS5 gets a neutral pad. PS is never
+     *    swallowed: pressing it releases the feed (sc2_feed_publish) and this report takes the normal path. */
+    if (sc2_feed_publish(report, *link, (in & (1u << IN_STEAM)) != 0, now)) {
+        sc2_bind_reset(&input_state->binding);
+        input_state->previous_actions = 0;
+        input_state->qam_since_ms = 0;
+        input_state->qam_latched = 0;
+        sc2_flick_reset(&input_state->flick);
+        sc2_gyro_set_moving(0);
+        sc2_neutralize_pad(o);
+        return 1;
+    }
 
     sc2_trigfx_apply(&input_state->trigfx, lt, rt, now, P.trig_fx); /* game's trigger effects, as haptics */
 

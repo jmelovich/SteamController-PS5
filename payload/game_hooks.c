@@ -245,8 +245,11 @@ static void *hooks_thread(void *arg) {
             set_state(0, "");
         }
 
-        if ((!want_in && !want_vib) || !cur[0]) {
-            if (g.state != 0) set_state(0, !cur[0] ? "no game running" : "off");
+        /* Playden's Wine titles read the controller through the raw feed (sc2_feed.h); a hook in Wine's process
+         * would merge a second copy of the input. */
+        int playden_title = !strncmp(cur, "FAKE78", 6);
+        if ((!want_in && !want_vib) || !cur[0] || playden_title) {
+            if (g.state != 0) set_state(0, !cur[0] ? "no game running" : playden_title ? "Playden title: raw feed" : "off");
             hook_sleep_us(250000); continue;
         }
 

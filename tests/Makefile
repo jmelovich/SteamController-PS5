@@ -6,7 +6,7 @@ SC2_SCAN_GC_SECTIONS := -Wl,-dead_strip
 else
 SC2_SCAN_GC_SECTIONS := -Wl,--gc-sections
 endif
-TESTS := $(BUILD)/test_hid_report_full $(BUILD)/test_dev8_backend $(BUILD)/test_ps5_at_compat $(BUILD)/test_ps5_at_storage $(BUILD)/test_ps5_at_abi $(BUILD)/test_vda_registration $(BUILD)/test_vda_pending $(BUILD)/test_storage_diagnostics $(BUILD)/test_vda_result $(BUILD)/test_diagnostics $(BUILD)/test_usb_completion $(BUILD)/test_slot_recovery $(BUILD)/test_user_session $(BUILD)/test_settings_tile_ps5 $(BUILD)/test_settings_tile $(BUILD)/test_webui_server $(BUILD)/test_webui_http $(BUILD)/test_webui_peer_policy $(BUILD)/test_webui_route $(BUILD)/test_webui_json $(BUILD)/test_steam_usb $(BUILD)/test_steam_protocol $(BUILD)/test_steam_parser_fuzz $(BUILD)/test_sc2_usb_scan $(BUILD)/test_game_list_concurrency $(BUILD)/test_diag_once $(BUILD)/test_steam_legacy_session $(BUILD)/test_steam_mapping $(BUILD)/test_steam_motion $(BUILD)/test_steam_feedback $(BUILD)/test_sc2_profile $(BUILD)/test_sc2_profile_selection $(BUILD)/test_sc2_profile_store $(BUILD)/test_sc2_menu_storage $(BUILD)/test_sc2_binding $(BUILD)/test_sc2_control $(BUILD)/test_slot_registry $(BUILD)/test_slot_lifecycle $(BUILD)/test_usb_resources $(BUILD)/test_usb_session $(BUILD)/test_usb_helpers $(BUILD)/test_game_hook_safety $(BUILD)/test_ds_handoff $(BUILD)/test_sc2_status $(BUILD)/test_game_hooks $(BUILD)/test_sc2_gyro_state $(BUILD)/test_sc2_flick $(BUILD)/test_sc2_trigfx_state $(BUILD)/test_sc2_haptics_queue $(BUILD)/test_runtime_control $(BUILD)/test_runtime_instance $(BUILD)/test_runtime_startup $(BUILD)/test_runtime_remote_setting $(BUILD)/test_credential_guard $(BUILD)/test_runtime_policy
+TESTS := $(BUILD)/test_hid_report_full $(BUILD)/test_dev8_backend $(BUILD)/test_ps5_at_compat $(BUILD)/test_ps5_at_storage $(BUILD)/test_ps5_at_abi $(BUILD)/test_vda_registration $(BUILD)/test_vda_pending $(BUILD)/test_storage_diagnostics $(BUILD)/test_vda_result $(BUILD)/test_diagnostics $(BUILD)/test_usb_completion $(BUILD)/test_slot_recovery $(BUILD)/test_user_session $(BUILD)/test_settings_tile_ps5 $(BUILD)/test_settings_tile $(BUILD)/test_webui_server $(BUILD)/test_webui_http $(BUILD)/test_webui_peer_policy $(BUILD)/test_webui_route $(BUILD)/test_webui_json $(BUILD)/test_steam_usb $(BUILD)/test_steam_protocol $(BUILD)/test_steam_parser_fuzz $(BUILD)/test_sc2_usb_scan $(BUILD)/test_game_list_concurrency $(BUILD)/test_diag_once $(BUILD)/test_steam_legacy_session $(BUILD)/test_steam_mapping $(BUILD)/test_steam_motion $(BUILD)/test_steam_feedback $(BUILD)/test_sc2_profile $(BUILD)/test_sc2_profile_selection $(BUILD)/test_sc2_profile_store $(BUILD)/test_sc2_menu_storage $(BUILD)/test_sc2_binding $(BUILD)/test_sc2_control $(BUILD)/test_slot_registry $(BUILD)/test_slot_lifecycle $(BUILD)/test_usb_resources $(BUILD)/test_usb_session $(BUILD)/test_usb_helpers $(BUILD)/test_game_hook_safety $(BUILD)/test_ds_handoff $(BUILD)/test_sc2_status $(BUILD)/test_game_hooks $(BUILD)/test_sc2_gyro_state $(BUILD)/test_sc2_flick $(BUILD)/test_sc2_trigfx_state $(BUILD)/test_sc2_haptics_queue $(BUILD)/test_runtime_control $(BUILD)/test_runtime_instance $(BUILD)/test_runtime_startup $(BUILD)/test_runtime_remote_setting $(BUILD)/test_credential_guard $(BUILD)/test_runtime_policy $(BUILD)/test_sc2_feed
 
 .PHONY: all test sanitize clean browser-fixture
 
@@ -38,6 +38,7 @@ test: $(TESTS)
 	./$(BUILD)/test_settings_tile_ps5
 	./$(BUILD)/test_settings_tile
 	./$(BUILD)/test_webui_server
+	./$(BUILD)/test_sc2_feed
 	./$(BUILD)/test_webui_http
 	./$(BUILD)/test_webui_peer_policy
 	./$(BUILD)/test_webui_route
@@ -111,6 +112,9 @@ $(BUILD)/test_webui_json: test_webui_json.c ../payload/webui_json.c | $(BUILD)
 
 $(BUILD)/test_steam_usb: test_steam_usb.c ../payload/steam_usb.c | $(BUILD)
 	$(CC) $(CFLAGS) -I../payload $(filter %.c,$^) -o $@
+
+$(BUILD)/test_sc2_feed: test_sc2_feed.c ../payload/sc2_feed.c | $(BUILD)
+	$(CC) $(CFLAGS) -I../payload $(filter %.c,$^) -pthread -o $@
 
 $(BUILD)/test_steam_protocol: test_steam_protocol.c ../payload/steam_protocol.c | $(BUILD)
 	$(CC) $(CFLAGS) -I../payload $(filter %.c,$^) -o $@

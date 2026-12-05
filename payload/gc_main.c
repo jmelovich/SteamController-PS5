@@ -44,6 +44,7 @@
 #include "controller_sc2.h"
 #include "steam_usb.h"
 #include "sc2_profile.h"
+#include "sc2_feed.h"
 #include "sc2_control.h"
 #include "sc2_status.h"
 #include "webui.h"
@@ -272,6 +273,13 @@ static void connection_notice(unsigned category,const char *fmt,...) {
     char message[256];va_list ap;va_start(ap,fmt);vsnprintf(message,sizeof(message),fmt,ap);va_end(ap);
     notify("%s",message);
 }
+/* The running big app's title id, for the raw feed's policy. */
+static void feed_running_title(char *out, size_t n) {
+    char title[SC2_ID_MAX + 1], active[SC2_ID_MAX + 1], override_id[SC2_ID_MAX + 1];
+    sc2_select_status(title, active, override_id);
+    snprintf(out, n, "%s", title);
+}
+
 static void notify_str(const char *m) { notify("%s", m); }
 
 /* ── klog capture thread ──────────────────────────────────────────────── */
@@ -2340,6 +2348,7 @@ static int runtime_shutdown(void) {
         hook_rollback_pending = 1;
         gp_log("shutdown: hook worker joined after bounded rollback; target gateway remains mapped for lease fallback until game exit or later cleanup\n");
     }
+    sc2_feed_stop();
     if (sc2_select_stop() != 0) {
         gp_log("shutdown: profile watcher join failed\n");
         safe_to_release = 0;
@@ -2514,6 +2523,8 @@ int main(void) {
     /* Remap portal + per-game profile switching */
     sc2_notify_fn = notify_str;
     if (!g_signal_stop && !runtime_is_stopping()) sc2_select_start();
+    /* Raw feed for Playden titles (docs/RAW_FEED.md). Optional: the pad path works without it. */
+    if (!g_signal_stop && !runtime_is_stopping()) (void)sc2_feed_start(feed_running_title);
     if (g_runtime_policy.enable_bridge_probe && g_inject_uid>0 &&
         !g_signal_stop && !runtime_is_stopping())
         bridge_probe_start(g_inject_uid);
