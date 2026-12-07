@@ -4,6 +4,7 @@
 #endif
 
 #include "runtime_instance.h"
+#include <string.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -115,6 +116,8 @@ static int write_pid_file(int fd, pid_t pid, storage_status_t *status,
             return pid_failure(status, STORAGE_PID_WRITE, EIO);
         written += result;
     }
+    /* On the disk now: a power loss right after start would otherwise leave the file as zeros. */
+    if (!(ops && ops->write_fn)) (void)fsync(fd);
     return 0;
 }
 
@@ -156,8 +159,15 @@ int runtime_instance_acquire_report_with_ops(
     pid_t existing_pid = 0;
     if (read_pid_file(fd, &existing_pid, status, ops) != 0) {
         int error = errno;
-        (void)close_after_error(fd, error, ops);
-        return -1;
+        /* Contents that are not a PID were left by a power loss or a crash mid-write (a reboot can leave the PID's
+         * bytes as zeros). We hold the exclusive lock, so no running instance owns the file: it is stale, and is
+         * rewritten below. Read and seek failures still refuse. */
+        if (error != EINVAL) {
+            (void)close_after_error(fd, error, ops);
+            return -1;
+        }
+        existing_pid = 0;
+        if (status) memset(status, 0, sizeof(*status));
     }
     if (existing_pid > 0 && existing_pid != getpid()) {
         errno = 0;

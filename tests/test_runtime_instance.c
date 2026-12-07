@@ -268,20 +268,32 @@ static void test_malformed_pid_file_is_not_overwritten(void) {
         CHECK(write(fd, "123junk", 7) == 7);
         close(fd);
     }
+    /* Junk left by a crash or power loss is stale (the lock is ours): taken over and rewritten with our PID. */
     int lock_fd = -1;
     errno = 0;
     storage_status_t report;
-    CHECK(runtime_instance_acquire_report(path, &lock_fd, &report) == -1 && errno == EINVAL);
-    CHECK(report.stage == STORAGE_PID_READ && report.error == EINVAL);
-    CHECK(lock_fd == -1);
-    char contents[16] = {0};
+    char contents[16] = {0}, expected[16];
+    snprintf(expected, sizeof(expected), "%ld", (long)getpid());
+    CHECK(runtime_instance_acquire_report(path, &lock_fd, &report) == 0 && lock_fd >= 0);
     fd = open(path, O_RDONLY);
     CHECK(fd >= 0);
     if (fd >= 0) {
-        CHECK(read(fd, contents, sizeof(contents) - 1) == 7);
+        CHECK(read(fd, contents, sizeof(contents) - 1) > 0);
         close(fd);
     }
-    CHECK(strcmp(contents, "123junk") == 0);
+    CHECK(strcmp(contents, expected) == 0);
+    if (lock_fd >= 0) close(lock_fd);
+    CHECK(unlink(path) == 0);
+    /* the zeros a reboot left on the console (three NUL bytes) */
+    fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    CHECK(fd >= 0);
+    if (fd >= 0) {
+        CHECK(write(fd, "\0\0\0", 3) == 3);
+        close(fd);
+    }
+    lock_fd = -1;
+    CHECK(runtime_instance_acquire_report(path, &lock_fd, &report) == 0 && lock_fd >= 0);
+    if (lock_fd >= 0) close(lock_fd);
     CHECK(unlink(path) == 0);
     CHECK(rmdir(directory) == 0);
 }
