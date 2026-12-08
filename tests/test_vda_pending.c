@@ -254,6 +254,22 @@ int main(void) {
     CHECK(vda_pending_finish(&s, 3100, 0) == 1);
     CHECK(!vda_pending_candidate(&s));
     CHECK(strstr(vda_pending_name(VDA_PENDING_UNPROVEN), "ownership unproven"));
+    /* An unrelated line half-written when the window ends: waited for, and the single event still stands. */
+    begin(&s);
+    feed(&s, EVENT);
+    feed(&s, "[SceShellCore] something being writ");
+    CHECK(vda_pending_finish(&s, 3100, 0) == 0);
+    feed(&s, "ten\n");
+    CHECK(vda_pending_finish(&s, 3150, 0) == 1);
+    CHECK(s.summary.status == VDA_PENDING_UNPROVEN && s.summary.truncated == 0);
+    CHECK(vda_pending_candidate(&s) == 0xd030d);
+    /* A line that never ends within the grace period is still an incomplete observation. */
+    begin(&s);
+    feed(&s, EVENT);
+    feed(&s, "[SceShellCore] never finished");
+    CHECK(vda_pending_finish(&s, 3599, 0) == 0);
+    CHECK(vda_pending_finish(&s, 3600, 0) == 1);
+    CHECK(s.summary.status == VDA_PENDING_INCOMPLETE && !vda_pending_candidate(&s));
     CHECK(!strcmp(vda_pending_name((vda_pending_status_t)-1), "unknown"));
     printf("read-only pending VDA observation: %u checks passed\n", checks);
     return 0;

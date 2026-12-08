@@ -151,6 +151,8 @@ int vda_pending_finish(vda_pending_t *s, uint64_t now_ms, int cancelled) {
         s->summary.elapsed_ms = now_ms - s->started_ms;
         if (s->summary.elapsed_ms < VDA_PENDING_WINDOW_MS)
             return 0;
+        if (s->used && !s->dropping && s->summary.elapsed_ms < VDA_PENDING_WINDOW_MS + VDA_PENDING_LINE_GRACE_MS)
+            return 0;   /* a line being written: wait for its end */
         if (s->used || s->dropping)
             increment(&s->summary.truncated);
         terminal(s, s->summary.malformed || s->summary.truncated ? VDA_PENDING_INCOMPLETE

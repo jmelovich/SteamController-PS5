@@ -7,6 +7,9 @@
  * One owner feeds bounded chunks. Value-only summary is safe to copy into the
  * diagnostic recorder. That summary contains no raw lines or candidate IDs. */
 #define VDA_PENDING_WINDOW_MS 3000u
+/* A line still being written when the window ends gets this long to finish: the console's log is written as
+ * lines arrive, and a deadline that cut an unrelated line used to discard a complete, single virtual event. */
+#define VDA_PENDING_LINE_GRACE_MS 500u
 #define VDA_PENDING_LINE_MAX 1024u
 typedef enum {
     VDA_PENDING_IDLE,
